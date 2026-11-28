@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A transparent GitHub streak fallback for nights when work leaves no time to code.">
+  <meta name="theme-color" content="#11110f">
+  <title>Cheat Push — GitHub Streak Tracker</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="#top">Cheat Push<span>.</span></a>
+      <nav aria-label="Main navigation">
+        <a href="#how-it-works">How it works</a>
+        <a href="#commit-format">Commit format</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero section-shell" id="top" aria-labelledby="page-title">
+      <div class="hero-copy">
+        <h1 id="page-title">A fallback commit for long workdays.</h1>
+        <p class="hero-intro">
+          Before committing, the workflow checks whether the current UTC date
+          already has a commit.
+        </p>
+        <a class="primary-link" href="https://github.com/iging/github-cheat-push-streak-tracker">
+          View the repository
+        </a>
+      </div>
+
+      <section class="status-panel" id="status" aria-labelledby="status-title">
+        <header class="status-panel-header">
+          <h2 id="status-title">Latest status</h2>
+        </header>
+        <div class="latest-status">
+          <!-- AUTO_CHEAT_STATUS_START -->
+          <div class="status-summary">
+            <p class="status-source">Baseline from history</p>
+            <p class="metric-label">Counter</p>
+            <p class="counter-display" aria-label="Counter [8][4]">
+              <span class="counter-digit" aria-hidden="true">[8]</span>
+              <span class="counter-digit" aria-hidden="true">[4]</span>
+            </p>
+            <dl class="status-details">
+              <div>
+                <dt>Contribution date (UTC)</dt>
+                <dd><time datetime="2026-11-27">2026-11-27</time></dd>
+              </div>
+              <div>
+                <dt>Reason</dt>
+                <dd lang="fil">katamad magcode ngayon</dd>
+              </div>
+            </dl>
+          </div>
+          <!-- AUTO_CHEAT_STATUS_END -->
+        </div>
+        <p class="status-schedule">Daily · 11:30 PM PHT · retry at 11:45 PM</p>
+      </section>
+    </section>
+
+    <section class="content-section section-shell" id="how-it-works" aria-labelledby="how-title">
+      <div class="section-heading">
+        <h2 id="how-title">One check before the day ends.</h2>
+        <p>It checks the history first, then either stops or updates the dashboard.</p>
+      </div>
+      <ol class="steps-list">
+        <li>
+          <span class="step-number">01</span>
+          <div>
+            <h3>Check the UTC date</h3>
+            <p>Look for any commit authored on the current contribution date.</p>
+          </div>
+        </li>
+        <li>
+          <span class="step-number">02</span>
+          <div>
+            <h3>Skip or prepare</h3>
+            <p>If a commit exists, stop. Otherwise, increment the counter and choose a reason.</p>
+          </div>
+        </li>
+        <li>
+          <span class="step-number">03</span>
+          <div>
+            <h3>Push and publish</h3>
+            <p>Push one commit to <code>main</code>, then publish the updated status.</p>
+          </div>
+        </li>
+      </ol>
+      <p class="utc-note">
+        GitHub dates contributions in UTC. At 11:30 PM in Manila, it is 3:30 PM UTC
+        on the same date. A commit before 8:00 AM Manila time can belong to the
+        previous UTC date.
+      </p>
+    </section>
+
+    <section class="format-section" id="commit-format" aria-labelledby="format-title">
+      <div class="format-layout section-shell">
+        <div class="format-copy">
+          <h2 id="format-title">One bracket per digit.</h2>
+          <p>
+            The counter is decimal and has no fixed length. Each commit also gets
+            one randomly selected reason in Filipino.
+          </p>
+          <p class="message-example">
+            Example <code>cheat[8][5]: <span lang="fil">pagod sa work</span></code>
+          </p>
+        </div>
+        <ul class="counter-examples" aria-label="Counter format examples">
+          <li><span>84</span><code>[8][4]</code></li>
+          <li><span>100</span><code>[1][0][0]</code></li>
+          <li><span>1,000</span><code>[1][0][0][0]</code></li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner section-shell">
+      <p>Automated commits are labeled <code>cheat</code>; they are not records of actual coding work.</p>
+      <div class="footer-links">
+        <a href="https://github.com/iging/github-cheat-push-streak-tracker/actions/workflows/daily-cheat-push.yml">
+          Workflow runs
+        </a>
+        <a href="https://github.com/iging/github-cheat-push-streak-tracker/blob/main/LICENSE">
+          MIT License
+        </a>
+      </div>
+    </div>
+  </footer>
+</body>
+
+</html>
