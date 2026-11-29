@@ -27,7 +27,7 @@ jobs:
 
       - name: Refresh from origin/main
         run: |
-          git fetch origin main>
+          git fetch origin main
           git reset --hard FETCH_HEAD
 
       - name: Check account-wide UTC contributions
