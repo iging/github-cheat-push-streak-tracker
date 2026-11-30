@@ -2,8 +2,8 @@ name: Daily Cheat Push
 
 on:
   schedule:
-    - cron: "30,45 23 * * *"
-      timezone: "Asia/Manila"
+    # 11:30 PM and 11:45 PM Asia/Manila (UTC+8) -> 15:30 and 15:45 UTC
+    - cron: "30,45 15 * * *"
   workflow_dispatch:
 
 concurrency:

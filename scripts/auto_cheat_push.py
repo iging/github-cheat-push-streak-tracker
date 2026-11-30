@@ -256,12 +256,19 @@ def prepare_commit(now: datetime | None = None) -> tuple[bool, str | None]:
     if has_own_cheat_commit_on_utc_date(
         own_cheat_commits, contribution_date, email
     ):
+        print(
+            f"Skipping: Auto-cheat commit already exists on UTC date {contribution_date}."
+        )
         return False, None
 
     start_of_day = datetime.combine(
         contribution_date, datetime.min.time(), timezone.utc
     )
-    if github_contribution_count(token, start_of_day, current_utc) > 0:
+    contributions = github_contribution_count(token, start_of_day, current_utc)
+    if contributions > 0:
+        print(
+            f"Skipping: Found {contributions} GitHub contribution(s) on UTC date {contribution_date}."
+        )
         return False, None
 
     subjects = git_lines("log", "--format=%s", "HEAD")
@@ -274,6 +281,7 @@ def prepare_commit(now: datetime | None = None) -> tuple[bool, str | None]:
     counter = format_counter(current_counter + 1)
     reason = random.choice(REASONS)
     commit_message = f"cheat{counter}: {reason}"
+    print(f"Prepared cheat commit for UTC date {contribution_date}: {commit_message}")
     update_status_panel(counter, contribution_date, reason)
     return True, commit_message
 

@@ -10,7 +10,7 @@ Dashboard: [iging.github.io/github-cheat-push-streak-tracker](https://iging.gith
 
 ## Features
 
-- Checks `main` daily at 11:30 PM and retries at 11:45 PM in `Asia/Manila`.
+- Checks `main` daily at 11:30 PM and retries at 11:45 PM in `Asia/Manila` (15:30 and 15:45 UTC).
 - Checks your GitHub contribution calendar for activity across your account on the current UTC date. It also checks `main` for today's own auto-cheat commit so a retry cannot duplicate it while GitHub updates the graph.
 - Otherwise, increments the latest `cheat[...]` counter, chooses a random reason from a fixed Filipino phrase list, and updates the dashboard status.
 - Pushes one commit to `main` and publishes the updated dashboard.
