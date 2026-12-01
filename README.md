@@ -10,15 +10,15 @@ Dashboard: [iging.github.io/github-cheat-push-streak-tracker](https://iging.gith
 
 ## Features
 
-- Checks `main` daily at 11:30 PM and retries at 11:45 PM in `Asia/Manila` (15:30 and 15:45 UTC).
-- Checks your GitHub contribution calendar for activity across your account on the current UTC date. It also checks `main` for today's own auto-cheat commit so a retry cannot duplicate it while GitHub updates the graph.
+- Schedules one check daily at 04:07 UTC (12:07 PM in `Asia/Manila`). The early slot absorbs late starts of almost 20 hours before the UTC date changes.
+- Checks your GitHub contribution calendar for activity across your account on the current UTC date. It also checks `main` for today's own auto-cheat commit so a later run cannot duplicate it while GitHub updates the graph.
 - Otherwise, increments the latest `cheat[...]` counter, chooses a random reason from a fixed Filipino phrase list, and updates the dashboard status.
 - Pushes one commit to `main` and publishes the updated dashboard.
 - Supports manual runs through `workflow_dispatch`.
 
 Each counter digit has its own bracket: `84` becomes `[8][4]`, `100` becomes `[1][0][0]`, and `1000` becomes `[1][0][0][0]`.
 
-GitHub timestamps contribution graph activity in UTC. GitHub may delay a scheduled Actions run or drop it during periods of high load. See [GitHub schedule events](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows) and [contribution dates](https://docs.github.com/en/account-and-profile/concepts/contributions-on-your-profile).
+GitHub timestamps contribution graph activity in UTC. GitHub may delay a scheduled Actions run or drop it during periods of high load, so the schedule is best effort. See [GitHub schedule events](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows) and [contribution dates](https://docs.github.com/en/account-and-profile/concepts/contributions-on-your-profile).
 
 ## Tech Stack
 
@@ -38,11 +38,11 @@ The project has no request lifecycle or backend service. The browser loads `site
 
 1. `.github/workflows/daily-cheat-push.yml` runs on its schedule or when manually dispatched.
 2. The workflow checks out the full `main` history and refreshes from `origin/main`.
-3. `scripts/auto_cheat_push.py` first checks `main` for an auto-cheat commit from your configured email today, then queries your account-wide GitHub contribution calendar through GraphQL for the current UTC date. If either check finds activity, it exits without changing the dashboard.
+3. `scripts/auto_cheat_push.py` exits early if a scheduled run starts before 04:07 UTC. Otherwise, it checks `main` for an auto-cheat commit from your configured email today, then queries your account-wide GitHub contribution calendar through GraphQL for the current UTC date. If either check finds activity, it exits without changing the dashboard.
 4. If neither check finds activity, the script increments the latest counter and selects a Filipino reason. The workflow commits and pushes only `site/index.html`.
 5. A dependent job publishes the dashboard when a new commit was created.
 
-The retry is safe because it refreshes `main` and checks the date again before making a commit.
+Repeated runs are safe because each one refreshes `main` and checks the date again before making a commit. A run that slips past 00:00 UTC is skipped, so it cannot commit for the new date too early.
 
 ### Dashboard publishing
 
@@ -86,7 +86,7 @@ Open `http://localhost:8000` in your browser. Stop the server with `Ctrl+C`.
 
 ## Usage
 
-To trigger an immediate check, open **Actions > Daily Cheat Push > Run workflow**. The manual run follows the same schedule logic and date check.
+To trigger an immediate check, open **Actions > Daily Cheat Push > Run workflow**. A manual run uses the same activity checks but can commit at any hour. It always applies to the current UTC date.
 
 The generated subject follows this format:
 

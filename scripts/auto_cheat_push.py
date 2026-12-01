@@ -11,7 +11,7 @@ import re
 import subprocess
 import sys
 from collections.abc import Iterable
-from datetime import date, datetime, timezone
+from datetime import date, datetime, time, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -22,6 +22,9 @@ SITE_INDEX_PATH = ROOT / "site" / "index.html"
 STATUS_START = "<!-- AUTO_CHEAT_STATUS_START -->"
 STATUS_END = "<!-- AUTO_CHEAT_STATUS_END -->"
 CHEAT_SUBJECT = re.compile(r"^cheat((?:\[\d\])+):")
+# 12:07 PM in Asia/Manila, same as the workflow's cron. Scheduled runs may commit
+# from here to 00:00 UTC.
+EARLIEST_SCHEDULED_UTC = time(4, 7)
 GITHUB_GRAPHQL_URL = "https://api.github.com/graphql"
 CONTRIBUTION_QUERY = """
 query ContributionsForDate($from: DateTime!, $to: DateTime!) {
@@ -251,7 +254,19 @@ def prepare_commit(now: datetime | None = None) -> tuple[bool, str | None]:
     current_utc = current_time.astimezone(timezone.utc)
     contribution_date = current_utc.date()
 
-    # This local guard keeps the 11:45 PM retry idempotent if GitHub's graph lags.
+    # GitHub can start scheduled runs hours late. This stops a run that
+    # slipped past 00:00 UTC from using up a day that has barely started.
+    if (
+        os.environ.get("GITHUB_EVENT_NAME") == "schedule"
+        and current_utc.time() < EARLIEST_SCHEDULED_UTC
+    ):
+        print(
+            f"Skipping: Scheduled run at {current_utc:%Y-%m-%d %H:%M} UTC is before "
+            f"{EARLIEST_SCHEDULED_UTC:%H:%M} UTC."
+        )
+        return False, None
+
+    # This local guard keeps later runs idempotent if GitHub's graph lags.
     own_cheat_commits = git_lines("log", "--format=%aI%x09%ae%x09%s", "HEAD")
     if has_own_cheat_commit_on_utc_date(
         own_cheat_commits, contribution_date, email
