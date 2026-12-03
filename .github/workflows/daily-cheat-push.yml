@@ -3,8 +3,7 @@ name: Daily Cheat Push
 on:
   schedule:
     # 04:07 UTC is 12:07 PM in Manila. GitHub can start scheduled runs many hours
-    # late, and this early slot leaves almost 20 hours before the UTC date changes.
-    # Keep EARLIEST_SCHEDULED_UTC in the script equal to this time.
+    # late, even into the next UTC day. Each run checks the UTC date it starts on.
     - cron: "7 4 * * *"
   workflow_dispatch:
 
