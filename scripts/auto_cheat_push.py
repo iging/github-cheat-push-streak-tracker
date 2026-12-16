@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare one daily cheat-push commit and refresh the static dashboard."""
+"""Commit a cheat push for yesterday or today when either has no activity."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import re
 import subprocess
 import sys
 from collections.abc import Iterable
-from datetime import date, datetime, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -94,7 +94,7 @@ def has_own_cheat_commit_on_utc_date(
     return False
 
 
-def git_lines(*args: str) -> list[str]:
+def git_lines(*args: str, env: dict[str, str] | None = None) -> list[str]:
     result = subprocess.run(
         ["git", *args],
         cwd=ROOT,
@@ -102,6 +102,7 @@ def git_lines(*args: str) -> list[str]:
         capture_output=True,
         text=True,
         encoding="utf-8",
+        env={**os.environ, **env} if env else None,
     )
     return result.stdout.splitlines()
 
@@ -231,7 +232,9 @@ def set_output(key: str, value: str) -> None:
         print(f"{key}={value}")
 
 
-def prepare_commit(now: datetime | None = None) -> tuple[bool, str | None]:
+def prepare_commit(
+    now: datetime | None = None, days_ago: int = 0
+) -> tuple[bool, str | None]:
     """Skip existing account activity or prepare one dashboard update."""
     email = os.environ.get("CHEAT_COMMIT_EMAIL", "").strip()
     if not email or "@" not in email:
@@ -249,7 +252,7 @@ def prepare_commit(now: datetime | None = None) -> tuple[bool, str | None]:
     if current_time.tzinfo is None:
         raise ValueError("current time must include a timezone")
     current_utc = current_time.astimezone(timezone.utc)
-    contribution_date = current_utc.date()
+    contribution_date = current_utc.date() - timedelta(days=days_ago)
 
     # This local guard keeps later runs idempotent if GitHub's graph lags.
     own_cheat_commits = git_lines("log", "--format=%aI%x09%ae%x09%s", "HEAD")
@@ -261,10 +264,11 @@ def prepare_commit(now: datetime | None = None) -> tuple[bool, str | None]:
         )
         return False, None
 
-    start_of_day = datetime.combine(
-        contribution_date, datetime.min.time(), timezone.utc
-    )
-    contributions = github_contribution_count(token, start_of_day, current_utc)
+    start_of_day = datetime.combine(contribution_date, time.min, timezone.utc)
+    end = current_utc
+    if days_ago:
+        end = datetime.combine(contribution_date, time(23, 59, 59), timezone.utc)
+    contributions = github_contribution_count(token, start_of_day, end)
     if contributions > 0:
         print(
             f"Skipping: Found {contributions} GitHub contribution(s) on UTC date {contribution_date}."
@@ -286,17 +290,40 @@ def prepare_commit(now: datetime | None = None) -> tuple[bool, str | None]:
     return True, commit_message
 
 
-def main() -> int:
-    """Prepare the commit and expose the result to the workflow."""
+def commit_day(now: datetime, days_ago: int) -> bool:
+    """Commit the dashboard for one UTC day if that day has no activity."""
+    should_commit, commit_message = prepare_commit(now, days_ago)
+    if not should_commit or commit_message is None:
+        return False
+
+    dates = None
+    if days_ago:
+        # A late run still has to count on the day it missed.
+        missed_day = now.astimezone(timezone.utc).date() - timedelta(days=days_ago)
+        noon = f"{missed_day.isoformat()}T12:00:00Z"
+        dates = {"GIT_AUTHOR_DATE": noon, "GIT_COMMITTER_DATE": noon}
+    git_lines("add", "--", str(SITE_INDEX_PATH))
+    git_lines("commit", "-m", commit_message, env=dates)
+    return True
+
+
+def main(now: datetime | None = None) -> int:
+    """Cover yesterday, then today, and tell the workflow whether to push."""
+    current_time = now or datetime.now(timezone.utc)
+    committed = False
     try:
-        should_commit, commit_message = prepare_commit()
+        # Oldest first, so the counter rises with the contribution date.
+        for days_ago in (1, 0):
+            if commit_day(current_time, days_ago):
+                committed = True
+                # Reported at once, so a later failure cannot drop this commit.
+                set_output("should_commit", "true")
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         print(f"Daily cheat-push preparation failed: {error}", file=sys.stderr)
         return 1
 
-    set_output("should_commit", str(should_commit).lower())
-    if commit_message:
-        set_output("commit_message", commit_message)
+    if not committed:
+        set_output("should_commit", "false")
     return 0
 
 

@@ -26,8 +26,8 @@
       <div class="hero-copy">
         <h1 id="page-title">A fallback commit for long workdays.</h1>
         <p class="hero-intro">
-          Before committing, the workflow checks whether the current UTC date
-          already has a commit.
+          Before committing, the workflow checks whether yesterday and the current
+          UTC date already have activity.
         </p>
         <a class="primary-link" href="https://github.com/iging/github-cheat-push-streak-tracker">
           View the repository
@@ -70,22 +70,22 @@
         <li>
           <span class="step-number">01</span>
           <div>
-            <h3>Check the UTC date</h3>
-            <p>Look for any commit authored on the current contribution date.</p>
+            <h3>Check two UTC dates</h3>
+            <p>Look for activity yesterday, in case a run started late, and today.</p>
           </div>
         </li>
         <li>
           <span class="step-number">02</span>
           <div>
             <h3>Skip or prepare</h3>
-            <p>If a commit exists, stop. Otherwise, increment the counter and choose a reason.</p>
+            <p>Skip a date with activity. Otherwise, increment the counter and choose a reason.</p>
           </div>
         </li>
         <li>
           <span class="step-number">03</span>
           <div>
             <h3>Push and publish</h3>
-            <p>Push one commit to <code>main</code>, then publish the updated status.</p>
+            <p>Push to <code>main</code>, then publish the updated status.</p>
           </div>
         </li>
       </ol>

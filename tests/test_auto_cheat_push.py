@@ -1,3 +1,5 @@
+import os
+import subprocess
 import unittest
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -10,6 +12,7 @@ from scripts.auto_cheat_push import (
     format_counter,
     has_commit_on_utc_date,
     latest_counter,
+    main,
     prepare_commit,
 )
 
@@ -212,6 +215,126 @@ class ScheduleWindowTests(unittest.TestCase):
         self.assertEqual(
             self.run_prepare("schedule", now, contributions=1), (False, 1, False)
         )
+
+
+class BackfillTests(unittest.TestCase):
+    """Run main() against a throwaway repository with real git commits."""
+
+    NOW = datetime(2026, 12, 16, 7, 0, tzinfo=timezone.utc)
+
+    def git(self, *args: str, env: dict[str, str] | None = None) -> str:
+        return subprocess.run(
+            ["git", *args],
+            cwd=self.repo,
+            check=True,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            env={**os.environ, **(env or {})},
+        ).stdout
+
+    def setUp(self) -> None:
+        temp_dir = TemporaryDirectory()
+        self.addCleanup(temp_dir.cleanup)
+        self.repo = Path(temp_dir.name)
+        self.site = self.repo / "site" / "index.html"
+        self.site.parent.mkdir()
+        self.site.write_text(ScheduleWindowTests.SITE, encoding="utf-8")
+        environment = patch.dict(
+            "os.environ",
+            {
+                "CHEAT_COMMIT_EMAIL": "ig@example.com",
+                "GH_PROFILE_READ_TOKEN": "test-token",
+                "GIT_AUTHOR_NAME": "ig",
+                "GIT_AUTHOR_EMAIL": "ig@example.com",
+                "GIT_COMMITTER_NAME": "ig",
+                "GIT_COMMITTER_EMAIL": "ig@example.com",
+                "GITHUB_OUTPUT": str(self.repo / "output.txt"),
+            },
+        )
+        environment.start()
+        self.addCleanup(environment.stop)
+        self.git("init", "-q")
+        self.git("config", "commit.gpgsign", "false")
+
+    def seed(self, when: str) -> None:
+        self.git("add", "--", "site/index.html")
+        self.git(
+            "commit",
+            "-qm",
+            "cheat[9][3]: antok",
+            env={"GIT_AUTHOR_DATE": when, "GIT_COMMITTER_DATE": when},
+        )
+
+    def run_main(self, contributions: list[int]) -> list[tuple]:
+        """Run main() and return the (start, end) of each contribution query."""
+        with (
+            patch("scripts.auto_cheat_push.ROOT", self.repo),
+            patch("scripts.auto_cheat_push.SITE_INDEX_PATH", self.site),
+            patch(
+                "scripts.auto_cheat_push.github_contribution_count",
+                side_effect=contributions,
+            ) as api,
+            patch("scripts.auto_cheat_push.random.choice", return_value="antok"),
+            patch("builtins.print"),
+        ):
+            self.assertEqual(main(self.NOW), 0)
+        return [call.args[1:] for call in api.call_args_list]
+
+    def history(self) -> list[str]:
+        return self.git("log", "--format=%s|%aI|%cI").splitlines()
+
+    def test_late_run_backfills_only_the_missed_day(self) -> None:
+        self.seed("2026-12-16T00:14:34+00:00")
+        queries = self.run_main([0])
+
+        day = datetime(2026, 12, 15, tzinfo=timezone.utc)
+        self.assertEqual(queries, [(day, day.replace(hour=23, minute=59, second=59))])
+        history = self.history()
+        self.assertEqual(len(history), 2)
+        subject, authored, committed = history[0].split("|")
+        self.assertEqual(subject, "cheat[9][4]: antok")
+        self.assertTrue(authored.startswith("2026-12-15T12:00:00"))
+        self.assertTrue(committed.startswith("2026-12-15T12:00:00"))
+
+        self.run_main([])
+        self.assertEqual(len(self.history()), 2)
+
+    def test_both_missed_days_get_consecutive_counters(self) -> None:
+        self.seed("2026-12-13T12:00:00+00:00")
+        self.run_main([0, 0])
+
+        subjects = [line.split("|")[0] for line in self.history()]
+        self.assertEqual(
+            subjects,
+            ["cheat[9][5]: antok", "cheat[9][4]: antok", "cheat[9][3]: antok"],
+        )
+        self.assertFalse(self.history()[0].split("|")[1].startswith("2026-12-15"))
+        self.assertEqual(self.git("status", "--porcelain", "site"), "")
+
+    def test_failure_today_still_pushes_the_backfill(self) -> None:
+        self.seed("2026-12-13T12:00:00+00:00")
+        with (
+            patch("scripts.auto_cheat_push.ROOT", self.repo),
+            patch("scripts.auto_cheat_push.SITE_INDEX_PATH", self.site),
+            patch(
+                "scripts.auto_cheat_push.github_contribution_count",
+                side_effect=[0, ValueError("HTTP 502")],
+            ),
+            patch("builtins.print"),
+        ):
+            self.assertEqual(main(self.NOW), 1)
+
+        self.assertEqual(len(self.history()), 2)
+        output = (self.repo / "output.txt").read_text(encoding="utf-8")
+        self.assertIn("should_commit=true", output)
+
+    def test_real_work_yesterday_is_not_backfilled(self) -> None:
+        self.seed("2026-12-13T12:00:00+00:00")
+        self.run_main([3, 0])
+
+        self.assertEqual(len(self.history()), 2)
+        self.assertNotIn("2026-12-15", self.history()[0])
 
 
 if __name__ == "__main__":

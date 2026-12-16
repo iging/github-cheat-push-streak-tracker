@@ -10,8 +10,8 @@ Dashboard: [iging.github.io/github-cheat-push-streak-tracker](https://iging.gith
 
 ## Features
 
-- Schedules one check daily at 04:07 UTC (12:07 PM in `Asia/Manila`). GitHub can start it many hours late, even on the next UTC date. Each run checks the UTC date it starts on.
-- Checks your GitHub contribution calendar for activity across your account on the current UTC date. It also checks `main` for today's own auto-cheat commit so a later run cannot duplicate it while GitHub updates the graph.
+- Schedules one check daily at 04:07 UTC (12:07 PM in `Asia/Manila`). GitHub can start it many hours late, even on the next UTC date. Each run checks yesterday and the UTC date it starts on.
+- Checks your GitHub contribution calendar for activity across your account on each of those two dates. It also checks `main` for your own auto-cheat commit on that date so a later run cannot duplicate it while GitHub updates the graph.
 - Otherwise, increments the latest `cheat[...]` counter, chooses a random reason from a fixed Filipino phrase list, and updates the dashboard status.
 - Pushes one commit to `main` and publishes the updated dashboard.
 - Supports manual runs through `workflow_dispatch`.
@@ -38,8 +38,8 @@ The project has no request lifecycle or backend service. The browser loads `site
 
 1. `.github/workflows/daily-cheat-push.yml` runs on its schedule or when manually dispatched.
 2. The workflow checks out the full `main` history and refreshes from `origin/main`.
-3. `scripts/auto_cheat_push.py` checks `main` for an auto-cheat commit from your configured email today, then queries your account-wide GitHub contribution calendar through GraphQL for the current UTC date. If either check finds activity, it exits without changing the dashboard.
-4. If neither check finds activity, the script increments the latest counter and selects a Filipino reason. The workflow commits and pushes only `site/index.html`.
+3. `scripts/auto_cheat_push.py` handles yesterday, then today (UTC). For each date it checks `main` for an auto-cheat commit from your configured email, then queries your account-wide GitHub contribution calendar through GraphQL. If either check finds activity, it skips that date.
+4. If neither check finds activity, the script increments the latest counter, selects a Filipino reason, and commits only `site/index.html`. A commit for yesterday is dated 12:00 UTC on that day. The workflow then pushes.
 5. A dependent job publishes the dashboard when a new commit was created.
 
 Repeated runs are safe because each one refreshes `main` and checks the date again before making a commit.
@@ -86,7 +86,7 @@ Open `http://localhost:8000` in your browser. Stop the server with `Ctrl+C`.
 
 ## Usage
 
-To trigger an immediate check, open **Actions > Daily Cheat Push > Run workflow**. A manual run uses the same activity checks but can commit at any hour. It always applies to the current UTC date.
+To trigger an immediate check, open **Actions > Daily Cheat Push > Run workflow**. A manual run uses the same activity checks but can commit at any hour. It covers yesterday and the current UTC date.
 
 The generated subject follows this format:
 
